@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plant Cloud | Admin Back Office</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+*{font-family:'Sarabun',sans-serif} body{background:#f5f8f6}
+.sidebar-link{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;color:#64748b;transition:.2s;width:100%;text-align:left}
+.sidebar-link:hover,.sidebar-link.active{background:#e8f5ee;color:#047857;font-weight:600}
+.stat-card{background:white;border:1px solid #e8efea;border-radius:18px;padding:20px;box-shadow:0 2px 8px #0f51320a}
+.input{width:100%;border:1px solid #dce5df;border-radius:10px;padding:10px 12px;outline:none;background:white}
+.input:focus{border-color:#10b981;box-shadow:0 0 0 3px #10b98120}
+.btn{padding:9px 14px;border-radius:10px;font-weight:600;transition:.2s}
+.btn-green{background:#059669;color:white}.btn-green:hover{background:#047857}
+.btn-light{background:#ecfdf5;color:#047857}.btn-danger{background:#fff1f2;color:#e11d48}
+.modal{background:#0008}
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- LOGIN -->
+<section id="loginScreen" class="min-h-screen flex items-center justify-center p-5">
+  <div class="w-full max-w-5xl bg-white rounded-3xl overflow-hidden shadow-xl grid md:grid-cols-2">
+    <div class="hidden md:flex flex-col justify-between p-12 text-white" style="background:linear-gradient(145deg,#065f46,#10b981)">
+      <div><div class="text-3xl font-bold"><i class="fa-solid fa-leaf mr-2"></i>Plant Cloud</div><p class="mt-2 text-emerald-50">ระบบจัดการทะเบียนพรรณไม้</p></div>
+      <div><div class="text-5xl mb-5"><i class="fa-solid fa-seedling"></i></div><h2 class="text-3xl font-bold">Admin Back Office</h2><p class="mt-3 text-emerald-50 leading-7">จัดการข้อมูลพรรณไม้ สถานที่ปลูก และรูปภาพได้ในที่เดียว</p></div>
+      <p class="text-sm text-emerald-100">Plant Cloud Management System</p>
+    </div>
+    <div class="p-8 md:p-14 flex flex-col justify-center">
+      <div class="text-emerald-700 text-3xl mb-3"><i class="fa-solid fa-leaf"></i></div>
+      <h1 class="text-2xl font-bold text-slate-800">เข้าสู่ระบบผู้ดูแล</h1>
+      <p class="text-slate-500 mt-1 mb-8">กรุณากรอกชื่อผู้ใช้และรหัสผ่าน</p>
+      <form id="loginForm" class="space-y-4">
+        <div><label class="block text-sm font-medium mb-2">ชื่อผู้ใช้</label><div class="relative"><i class="fa-regular fa-user absolute left-3 top-3.5 text-slate-400"></i><input id="username" class="input pl-10" placeholder="กรอกชื่อผู้ใช้" required></div></div>
+        <div><label class="block text-sm font-medium mb-2">รหัสผ่าน</label><div class="relative"><i class="fa-solid fa-lock absolute left-3 top-3.5 text-slate-400"></i><input id="password" type="password" class="input pl-10" placeholder="กรอกรหัสผ่าน" required></div></div>
+        <p id="loginError" class="text-sm text-rose-600 hidden">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</p>
+        <button class="btn btn-green w-full py-3"><i class="fa-solid fa-right-to-bracket mr-2"></i>เข้าสู่ระบบ</button>
+      </form>
+      <div class="mt-6 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800"><b>บัญชีทดลอง</b><br>Username: <code>admin</code><br>Password: <code>admin123</code></div>
+    </div>
+  </div>
+</section>
+
+<!-- ADMIN APP -->
+<div id="adminApp" class="hidden min-h-screen">
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-100 p-5 flex flex-col -translate-x-full lg:translate-x-0 transition-transform">
+    <div class="flex items-center gap-3 px-2 py-3 mb-8"><div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl"><i class="fa-solid fa-leaf"></i></div><div><div class="font-bold text-xl text-emerald-900">Plant Cloud</div><div class="text-xs text-slate-400">ADMIN PANEL</div></div></div>
+    <div class="text-xs font-semibold text-slate-400 px-3 mb-2">เมนูหลัก</div>
+    <nav class="space-y-1">
+      <button class="sidebar-link active" data-page="dashboard"><i class="fa-solid fa-chart-pie w-5"></i>Dashboard</button>
+      <button class="sidebar-link" data-page="plants"><i class="fa-solid fa-seedling w-5"></i>จัดการพรรณไม้</button>
+      <button class="sidebar-link" data-page="locations"><i class="fa-solid fa-location-dot w-5"></i>สถานที่ปลูก</button>
+      <button class="sidebar-link" data-page="images"><i class="fa-regular fa-images w-5"></i>คลังรูปภาพ</button>
+      <button class="sidebar-link" data-page="reports"><i class="fa-solid fa-chart-column w-5"></i>รายงานข้อมูล</button>
+      <button class="sidebar-link" data-page="settings"><i class="fa-solid fa-gear w-5"></i>ตั้งค่าระบบ</button>
+    </nav>
+    <div class="mt-auto border-t pt-4">
+      <div class="flex items-center gap-3 px-2 mb-4"><div class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-user-shield"></i></div><div><div class="text-sm font-semibold">ผู้ดูแลระบบ</div><div class="text-xs text-slate-400">Administrator</div></div></div>
+      <button id="logoutBtn" class="sidebar-link text-rose-600 hover:bg-rose-50"><i class="fa-solid fa-arrow-right-from-bracket w-5"></i>ออกจากระบบ</button>
+    </div>
+  </aside>
+
+  <div class="lg:ml-64 min-h-screen">
+    <header class="h-16 bg-white border-b border-slate-100 flex items-center justify-between px-5 lg:px-8 sticky top-0 z-30">
+      <div class="flex items-center gap-3"><button id="menuBtn" class="lg:hidden text-slate-600 text-xl"><i class="fa-solid fa-bars"></i></button><div><div id="pageTitle" class="font-bold text-slate-800">Dashboard</div><div class="text-xs text-slate-400">ระบบจัดการทะเบียนพรรณไม้</div></div></div>
+      <div class="flex items-center gap-2 text-sm text-slate-500"><span class="w-2 h-2 bg-emerald-500 rounded-full"></span>ระบบพร้อมใช้งาน</div>
+    </header>
+
+    <main class="p-5 lg:p-8 max-w-7xl mx-auto">
+      <!-- DASHBOARD -->
+      <section id="page-dashboard" class="page">
+        <div class="flex flex-wrap justify-between items-end gap-3 mb-6"><div><h1 class="text-2xl font-bold text-slate-800">ภาพรวมระบบ</h1><p class="text-slate-500 mt-1">สรุปข้อมูลทะเบียนพรรณไม้ทั้งหมด</p></div><span class="text-sm text-slate-400" id="todayText"></span></div>
+        <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+          <div class="stat-card"><div class="flex justify-between"><span class="text-slate-500 text-sm">พรรณไม้ทั้งหมด</span><span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-seedling"></i></span></div><div id="statPlants" class="text-3xl font-bold text-slate-800 mt-3">0</div><div class="text-xs text-slate-400 mt-1">รายการพรรณไม้</div></div>
+          <div class="stat-card"><div class="flex justify-between"><span class="text-slate-500 text-sm">สถานที่ปลูก</span><span class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i class="fa-solid fa-location-dot"></i></span></div><div id="statLocations" class="text-3xl font-bold text-slate-800 mt-3">0</div><div class="text-xs text-slate-400 mt-1">สถานที่ไม่ซ้ำกัน</div></div>
+          <div class="stat-card"><div class="flex justify-between"><span class="text-slate-500 text-sm">รูปภาพทั้งหมด</span><span class="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center"><i class="fa-regular fa-images"></i></span></div><div id="statImages" class="text-3xl font-bold text-slate-800 mt-3">0</div><div class="text-xs text-slate-400 mt-1">รูปภาพที่บันทึกไว้</div></div>
+          <div class="stat-card"><div class="flex justify-between"><span class="text-slate-500 text-sm">รายการไม่มีรูป</span><span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-regular fa-image"></i></span></div><div id="statNoImages" class="text-3xl font-bold text-slate-800 mt-3">0</div><div class="text-xs text-slate-400 mt-1">ควรเพิ่มรูปภาพ</div></div>
+        </div>
+        <div class="grid xl:grid-cols-5 gap-5 mb-6">
+          <div class="stat-card xl:col-span-3"><h3 class="font-bold text-slate-800 mb-1">จำนวนพรรณไม้ตามสถานที่</h3><p class="text-xs text-slate-400 mb-4">เปรียบเทียบจำนวนรายการในแต่ละสถานที่ปลูก</p><div class="h-72"><canvas id="locationChart"></canvas></div></div>
+          <div class="stat-card xl:col-span-2"><h3 class="font-bold text-slate-800 mb-1">สัดส่วนรูปภาพ</h3><p class="text-xs text-slate-400 mb-4">รายการที่มีรูปภาพและไม่มีรูปภาพ</p><div class="h-72 flex justify-center"><canvas id="imageChart"></canvas></div></div>
+        </div>
+        <div class="stat-card"><div class="flex justify-between items-center mb-4"><h3 class="font-bold text-slate-800">พรรณไม้ล่าสุด</h3><button onclick="showPage('plants')" class="text-sm text-emerald-700 font-semibold">ดูทั้งหมด <i class="fa-solid fa-arrow-right ml-1"></i></button></div><div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-slate-400 border-b"><tr><th class="text-left py-3">รหัส</th><th class="text-left">ชื่อพรรณไม้</th><th class="text-left">ชื่อวิทยาศาสตร์</th><th class="text-left">สถานที่ปลูก</th></tr></thead><tbody id="recentTable"></tbody></table></div></div>
+      </section>
+
+      <!-- PLANTS -->
+      <section id="page-plants" class="page hidden">
+        <div class="flex flex-wrap justify-between items-end gap-3 mb-6"><div><h1 class="text-2xl font-bold text-slate-800">จัดการข้อมูลพรรณไม้</h1><p class="text-slate-500 mt-1">เพิ่ม แก้ไข ลบ และค้นหาข้อมูลพรรณไม้</p></div><button onclick="openPlantModal()" class="btn btn-green"><i class="fa-solid fa-plus mr-2"></i>เพิ่มพรรณไม้</button></div>
+        <div class="stat-card">
+          <div class="flex flex-wrap gap-3 justify-between mb-4"><input id="plantSearch" class="input max-w-sm" placeholder="ค้นหาชื่อ รหัส หรือสถานที่..." oninput="renderPlantTable()"><span id="plantCount" class="text-sm text-slate-500 self-center"></span></div>
+          <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500"><tr><th class="text-left p-3">รูปภาพ</th><th class="text-left p-3">รหัส</th><th class="text-left p-3">ชื่อพรรณไม้</th><th class="text-left p-3">ชื่อวิทยาศาสตร์</th><th class="text-left p-3">สถานที่ปลูก</th><th class="text-center p-3">จัดการ</th></tr></thead><tbody id="plantTable"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- LOCATIONS -->
+      <section id="page-locations" class="page hidden">
+        <h1 class="text-2xl font-bold text-slate-800 mb-1">สถานที่ปลูก</h1><p class="text-slate-500 mb-6">สรุปจำนวนพรรณไม้ในแต่ละสถานที่จากข้อมูลที่บันทึก</p>
+        <div id="locationList" class="grid sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- IMAGES -->
+      <section id="page-images" class="page hidden">
+        <h1 class="text-2xl font-bold text-slate-800 mb-1">คลังรูปภาพ</h1><p class="text-slate-500 mb-6">รูปภาพทั้งหมดที่แนบอยู่กับรายการพรรณไม้</p>
+        <div id="imageGallery" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- REPORTS -->
+      <section id="page-reports" class="page hidden">
+        <h1 class="text-2xl font-bold text-slate-800 mb-1">รายงานข้อมูล</h1><p class="text-slate-500 mb-6">สรุปข้อมูลทะเบียนพรรณไม้</p>
+        <div class="stat-card"><div class="flex justify-between items-center mb-4"><h3 class="font-bold">รายงานพรรณไม้ทั้งหมด</h3><button onclick="exportCSV()" class="btn btn-green"><i class="fa-solid fa-file-csv mr-2"></i>ส่งออก CSV</button></div><div id="reportSummary" class="text-slate-600 text-sm"></div></div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="page-settings" class="page hidden">
+        <h1 class="text-2xl font-bold text-slate-800 mb-1">ตั้งค่าระบบ</h1><p class="text-slate-500 mb-6">ข้อมูลและการจัดเก็บของระบบ</p>
+        <div class="stat-card max-w-2xl"><h3 class="font-bold mb-2">ข้อมูลระบบ</h3><p class="text-sm text-slate-500 mb-4">เวอร์ชันต้นแบบนี้จัดเก็บข้อมูลใน LocalStorage ของเบราว์เซอร์เครื่องนี้</p><button onclick="resetData()" class="btn btn-danger"><i class="fa-solid fa-rotate-left mr-2"></i>คืนค่าข้อมูลตัวอย่าง</button></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- PLANT MODAL -->
+<div id="plantModal" class="modal fixed inset-0 z-50 hidden items-center justify-center p-4">
+ <div class="bg-white rounded-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto shadow-2xl">
+  <div class="bg-emerald-700 text-white p-4 flex justify-between items-center"><h3 id="modalTitle" class="font-bold text-lg">เพิ่มพรรณไม้</h3><button onclick="closePlantModal()"><i class="fa-solid fa-xmark text-xl"></i></button></div>
+  <form id="plantForm" class="p-6 space-y-4">
+   <input type="hidden" id="editId">
+   <div class="grid sm:grid-cols-2 gap-4"><div><label class="block text-sm mb-1">รหัสพรรณไม้ *</label><input id="plantCode" class="input" placeholder="เช่น P010" required></div><div><label class="block text-sm mb-1">สถานที่ปลูก *</label><input id="plantLocation" class="input" placeholder="เช่น สวนหน้าอาคาร" required></div></div>
+   <div><label class="block text-sm mb-1">ชื่อไทย *</label><input id="plantName" class="input" placeholder="ชื่อพรรณไม้" required></div>
+   <div><label class="block text-sm mb-1">ชื่อวิทยาศาสตร์</label><input id="plantSciName" class="input" placeholder="Scientific name"></div>
+   <div><label class="block text-sm mb-1">รูปภาพ (สูงสุด 5 รูป)</label><input id="plantImages" type="file" accept="image/*" multiple class="input"><p class="text-xs text-slate-400 mt-1">หากแก้ไขและไม่เลือกรูปใหม่ ระบบจะคงรูปเดิมไว้</p><div id="imagePreviews" class="flex flex-wrap gap-2 mt-3"></div></div>
+   <div class="flex justify-end gap-2 pt-3 border-t"><button type="button" onclick="closePlantModal()" class="btn bg-slate-100 text-slate-600">ยกเลิก</button><button class="btn btn-green"><i class="fa-solid fa-floppy-disk mr-2"></i>บันทึกข้อมูล</button></div>
+  </form>
+ </div>
+</div>
+<script>
+const seedPlants=[
+ {code:'P001',name:'มะม่วง',sciName:'Mangifera indica',location:'อาคารเรียน 1',images:[]},
+ {code:'P002',name:'ลีลาวดี',sciName:'Plumeria rubra',location:'สวนหน้าอาคาร',images:[]},
+ {code:'P003',name:'กุหลาบ',sciName:'Rosa chinensis',location:'สวนหย่อมหน้าอาคาร',images:[]},
+ {code:'P004',name:'เฟื่องฟ้า',sciName:'Bougainvillea spectabilis',location:'ริมรั้ววิทยาลัย',images:[]},
+ {code:'P005',name:'เข็ม',sciName:'Ixora coccinea',location:'สวนหน้าอาคาร',images:[]},
+ {code:'P006',name:'ต้นมะขาม',sciName:'Tamarindus indica',location:'สวนหน้าอาคาร3',images:[]},
+ {code:'P007',name:'รายการที่ 7',sciName:'Sample Science Name',location:'บริเวณโรงเรียน',images:[]},
+ {code:'P008',name:'รายการที่ 8',sciName:'Sample Science Name',location:'บริเวณโรงเรียน',images:[]},
+ {code:'P009',name:'รายการที่ 9',sciName:'Sample Science Name',location:'บริเวณโรงเรียน',images:[]}
+];
+let plants=JSON.parse(localStorage.getItem('plants_data_v2')||'null')||seedPlants;
+let chartLocation=null,chartImages=null,selectedImages=[],existingImages=[];
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem('plants_data_v2',JSON.stringify(plants))}
+function escapeHTML(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('loginForm').addEventListener('submit',e=>{e.preventDefault();if($('username').value==='admin'&&$('password').value==='admin123'){$('loginScreen').classList.add('hidden');$('adminApp').classList.remove('hidden');$('loginError').classList.add('hidden');refreshAll()}else $('loginError').classList.remove('hidden')});
+$('logoutBtn').onclick=()=>{$('adminApp').classList.add('hidden');$('loginScreen').classList.remove('hidden');$('password').value=''};
+$('menuBtn').onclick=()=>$('sidebar').classList.toggle('-translate-x-full');
+document.querySelectorAll('.sidebar-link[data-page]').forEach(b=>b.addEventListener('click',()=>{showPage(b.dataset.page);$('sidebar').classList.add('-translate-x-full')}));
+function showPage(page){document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));$('page-'+page).classList.remove('hidden');document.querySelectorAll('.sidebar-link[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('pageTitle').textContent=({dashboard:'Dashboard',plants:'จัดการพรรณไม้',locations:'สถานที่ปลูก',images:'คลังรูปภาพ',reports:'รายงานข้อมูล',settings:'ตั้งค่าระบบ'})[page];if(page==='dashboard')renderDashboard();if(page==='plants')renderPlantTable();if(page==='locations')renderLocations();if(page==='images')renderGallery();if(page==='reports')renderReport()}
+function locations(){return [...new Set(plants.map(p=>p.location).filter(Boolean))]}
+function refreshAll(){ $('todayText').textContent=new Date().toLocaleDateString('th-TH',{dateStyle:'long'});renderDashboard();renderPlantTable();renderLocations();renderGallery();renderReport()}
+function renderDashboard(){
+ const loc=locations(),imgs=plants.reduce((n,p)=>n+(p.images?.length||0),0),withImg=plants.filter(p=>p.images?.length).length;
+ $('statPlants').textContent=plants.length;$('statLocations').textContent=loc.length;$('statImages').textContent=imgs;$('statNoImages').textContent=plants.length-withImg;
+ $('recentTable').innerHTML=plants.slice(-5).reverse().map(p=>`<tr class="border-b last:border-0"><td class="py-3 font-semibold text-emerald-700">${escapeHTML(p.code)}</td><td>${escapeHTML(p.name)}</td><td class="italic text-slate-400">${escapeHTML(p.sciName||'-')}</td><td>${escapeHTML(p.location)}</td></tr>`).join('')||'<tr><td colspan="4" class="p-4 text-center text-slate-400">ยังไม่มีข้อมูล</td></tr>';
+ const counts=loc.map(l=>plants.filter(p=>p.location===l).length);
+ if(chartLocation)chartLocation.destroy();if(chartImages)chartImages.destroy();
+ chartLocation=new Chart($('locationChart'),{type:'bar',data:{labels:loc,datasets:[{label:'จำนวนพรรณไม้',data:counts,backgroundColor:'#10b981',borderRadius:7}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+ chartImages=new Chart($('imageChart'),{type:'doughnut',data:{labels:['มีรูปภาพ','ไม่มีรูปภาพ'],datasets:[{data:[withImg,plants.length-withImg],backgroundColor:['#10b981','#e2e8f0'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
+}
+function renderPlantTable(){const q=($('plantSearch')?.value||'').toLowerCase();const arr=plants.map((p,i)=>({...p,_i:i})).filter(p=>[p.code,p.name,p.sciName,p.location].join(' ').toLowerCase().includes(q));$('plantCount').textContent=`ทั้งหมด ${arr.length} รายการ`;$('plantTable').innerHTML=arr.map(p=>`<tr class="border-b hover:bg-slate-50"><td class="p-3"><div class="w-12 h-10 rounded-lg bg-emerald-50 overflow-hidden flex items-center justify-center text-emerald-600">${p.images?.[0]?`<img src="${p.images[0]}" class="w-full h-full object-cover">`:'<i class="fa-solid fa-leaf"></i>'}</div></td><td class="p-3 font-semibold text-emerald-700">${escapeHTML(p.code)}</td><td class="p-3 font-medium">${escapeHTML(p.name)}</td><td class="p-3 italic text-slate-400">${escapeHTML(p.sciName||'-')}</td><td class="p-3">${escapeHTML(p.location)}</td><td class="p-3"><div class="flex justify-center gap-2"><button class="btn btn-light" onclick="editPlant(${p._i})" title="แก้ไข"><i class="fa-solid fa-pen"></i></button><button class="btn btn-danger" onclick="deletePlant(${p._i})" title="ลบ"><i class="fa-solid fa-trash"></i></button></div></td></tr>`).join('')||'<tr><td colspan="6" class="p-8 text-center text-slate-400">ไม่พบข้อมูลพรรณไม้</td></tr>'}
+function openPlantModal(index=null){$('plantForm').reset();$('editId').value=index??'';existingImages=index!==null?[...(plants[index].images||[])]:[];selectedImages=[...existingImages];$('modalTitle').textContent=index===null?'เพิ่มพรรณไม้':'แก้ไขข้อมูลพรรณไม้';if(index!==null){let p=plants[index];$('plantCode').value=p.code;$('plantName').value=p.name;$('plantSciName').value=p.sciName||'';$('plantLocation').value=p.location}renderPreviews();$('plantModal').classList.remove('hidden');$('plantModal').classList.add('flex')}
+function closePlantModal(){$('plantModal').classList.add('hidden');$('plantModal').classList.remove('flex')}
+function editPlant(i){openPlantModal(i)}
+function renderPreviews(){$('imagePreviews').innerHTML=selectedImages.map((src,i)=>`<div class="relative w-16 h-16 rounded-lg overflow-hidden border"><img src="${src}" class="w-full h-full object-cover"><button type="button" onclick="removeSelectedImage(${i})" class="absolute top-0 right-0 bg-rose-600 text-white w-5 h-5 text-xs">&times;</button></div>`).join('')}
+function removeSelectedImage(i){selectedImages.splice(i,1);renderPreviews()}
+$('plantImages').addEventListener('change',async e=>{const files=[...e.target.files];if(selectedImages.length+files.length>5){alert('อัปโหลดได้สูงสุด 5 รูป');e.target.value='';return}for(const f of files){if(!f.type.startsWith('image/'))continue;selectedImages.push(await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)}))}renderPreviews();e.target.value=''});
+$('plantForm').addEventListener('submit',e=>{e.preventDefault();const code=$('plantCode').value.trim();const edit=$('editId').value;const duplicate=plants.some((p,i)=>p.code.toLowerCase()===code.toLowerCase()&&String(i)!==edit);if(duplicate){alert('รหัสพรรณไม้นี้มีอยู่แล้ว');return}const item={code,name:$('plantName').value.trim(),sciName:$('plantSciName').value.trim(),location:$('plantLocation').value.trim(),images:[...selectedImages]};if(edit==='')plants.push(item);else plants[Number(edit)]=item;save();closePlantModal();refreshAll()});
+function deletePlant(i){if(confirm(`ต้องการลบ ${plants[i].name} ใช่หรือไม่?`)){plants.splice(i,1);save();refreshAll()}}
+function renderLocations(){const loc=locations();$('locationList').innerHTML=loc.map(l=>`<div class="stat-card"><div class="flex items-center gap-3"><div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-location-dot"></i></div><div><div class="font-semibold">${escapeHTML(l)}</div><div class="text-sm text-slate-400">${plants.filter(p=>p.location===l).length} รายการ</div></div></div></div>`).join('')||'<p class="text-slate-400">ยังไม่มีสถานที่ปลูก</p>'}
+function renderGallery(){const all=plants.flatMap(p=>(p.images||[]).map((src,i)=>({src,name:p.name,code:p.code,i})));$('imageGallery').innerHTML=all.map(x=>`<div class="stat-card p-2"><img src="${x.src}" class="w-full h-36 object-cover rounded-xl"><div class="px-2 py-2"><div class="font-semibold text-sm">${escapeHTML(x.name)}</div><div class="text-xs text-slate-400">${escapeHTML(x.code)}</div></div></div>`).join('')||'<div class="col-span-full text-center text-slate-400 py-12">ยังไม่มีรูปภาพในระบบ</div>'}
+function renderReport(){$('reportSummary').innerHTML=`<p>พรรณไม้ทั้งหมด: <b>${plants.length}</b> รายการ</p><p class="mt-2">สถานที่ปลูกทั้งหมด: <b>${locations().length}</b> แห่ง</p><p class="mt-2">รูปภาพทั้งหมด: <b>${plants.reduce((n,p)=>n+(p.images?.length||0),0)}</b> รูป</p>`}
+function exportCSV(){const rows=[['รหัสพรรณไม้','ชื่อไทย','ชื่อวิทยาศาสตร์','สถานที่ปลูก'],...plants.map(p=>[p.code,p.name,p.sciName,p.location])];const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='plant-report.csv';a.click();URL.revokeObjectURL(a.href)}
+function resetData(){if(confirm('ต้องการคืนค่าข้อมูลตัวอย่าง 9 รายการใช่หรือไม่? ข้อมูลปัจจุบันจะถูกแทนที่')){plants=JSON.parse(JSON.stringify(seedPlants));save();refreshAll()}}
+</script>
+</body>
+</html>
