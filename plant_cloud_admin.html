@@ -191,10 +191,10 @@ let plants = [];
 let chartLocation=null,chartImages=null,selectedImages=[],existingImages=[];
 const $=id=>document.getElementById(id);
 
-function fromRow(r){return {id:r.id,code:r.code,name:r.name,sciName:r.sci_name||'',location:r.location,images:r.images||[]}}
+function fromRow(r){return {id:r.id,code:r.plant_code||'',name:r.thai_name||'',sciName:r.scientific_name||'',location:r.location||'',images:r.images||[]}}
 
 async function loadPlants(){
-  const { data, error } = await supabaseClient.from('plants').select('*').order('code');
+  const { data, error } = await supabaseClient.from('plants').select('*').order('plant_code');
   if (error) { console.error(error); alert('โหลดข้อมูลพรรณไม้ไม่สำเร็จ: ' + error.message + '\nตรวจสอบว่ารันไฟล์ supabase_setup.sql แล้ว'); plants = []; }
   else plants = data.map(fromRow);
   refreshAll();
@@ -301,7 +301,7 @@ $('plantForm').addEventListener('submit',async e=>{
       if(img.url){images.push(img.url);continue}
       const url=await uploadImage(img.file,code);uploaded.push(url);images.push(url);
     }
-    const row={code,name:$('plantName').value.trim(),sci_name:$('plantSciName').value.trim(),location:$('plantLocation').value.trim(),images};
+    const row={plant_code:code,thai_name:$('plantName').value.trim(),scientific_name:$('plantSciName').value.trim(),location:$('plantLocation').value.trim(),images};
     const {error}=edit===''
       ?await supabaseClient.from('plants').insert(row)
       :await supabaseClient.from('plants').update(row).eq('id',plants[Number(edit)].id);

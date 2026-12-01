@@ -70,7 +70,7 @@
         const escapeHTML = (s = '') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
         async function loadPlants() {
-            const { data, error } = await supabaseClient.from('plants').select('*').order('code');
+            const { data, error } = await supabaseClient.from('plants').select('*').order('plant_code');
             if (error) {
                 console.error(error);
                 document.getElementById('totalCount').innerText = 'โหลดข้อมูลไม่สำเร็จ';
@@ -78,7 +78,7 @@
                     `<div class="col-span-full text-center text-rose-600 py-12">ไม่สามารถโหลดข้อมูลพรรณไม้ได้ กรุณาลองใหม่อีกครั้ง</div>`;
                 return;
             }
-            plants = data.map(r => ({ id: r.id, code: r.code, name: r.name, sciName: r.sci_name || '', location: r.location, images: r.images || [] }));
+            plants = data.map(r => ({ id: r.id, code: r.plant_code || '', name: r.thai_name || '', sciName: r.scientific_name || '', location: r.location || '', images: r.images || [] }));
             renderCards();
         }
 
@@ -140,7 +140,7 @@
         }
 
         function changeSlide(id, direction) {
-            const plant = plants.find(p => p.id === id);
+            const plant = plants.find(p => String(p.id) === String(id));
             if (!plant) return;
             const n = plant.images.length;
             currentSlide[id] = ((currentSlide[id] ?? 0) + direction + n) % n;
