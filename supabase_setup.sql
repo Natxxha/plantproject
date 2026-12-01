@@ -30,6 +30,15 @@ create table if not exists public.plants (
   created_at timestamptz not null default now()
 );
 
+-- ถ้ามีตาราง plants อยู่ก่อนแล้ว (โครงสร้างไม่ครบ) ให้เติมคอลัมน์ที่ขาด
+alter table public.plants add column if not exists code       text;
+alter table public.plants add column if not exists name       text;
+alter table public.plants add column if not exists sci_name   text default '';
+alter table public.plants add column if not exists location   text;
+alter table public.plants add column if not exists images     text[] not null default '{}';
+alter table public.plants add column if not exists created_at timestamptz not null default now();
+create unique index if not exists plants_code_unique on public.plants (code);
+
 alter table public.plants enable row level security;
 
 drop policy if exists "plants_public_read"  on public.plants;
@@ -62,7 +71,9 @@ create policy "plant_images_admin_delete" on storage.objects for delete
   using (bucket_id = 'plant-images' and public.is_admin());
 
 -- 4) ข้อมูลตัวอย่าง 9 รายการ (ข้ามถ้ามีรหัสนั้นอยู่แล้ว)
-insert into public.plants (code, name, sci_name, location) values
+insert into public.plants (code, name, sci_name, location)
+select v.code, v.name, v.sci_name, v.location
+from (values
   ('P001', 'มะม่วง',      'Mangifera indica',          'อาคารเรียน 1'),
   ('P002', 'ลีลาวดี',     'Plumeria rubra',            'สวนหน้าอาคาร'),
   ('P003', 'กุหลาบ',      'Rosa chinensis',            'สวนหย่อมหน้าอาคาร'),
@@ -72,4 +83,5 @@ insert into public.plants (code, name, sci_name, location) values
   ('P007', 'รายการที่ 7', 'Sample Science Name',       'บริเวณโรงเรียน'),
   ('P008', 'รายการที่ 8', 'Sample Science Name',       'บริเวณโรงเรียน'),
   ('P009', 'รายการที่ 9', 'Sample Science Name',       'บริเวณโรงเรียน')
-on conflict (code) do nothing;
+) as v(code, name, sci_name, location)
+where not exists (select 1 from public.plants p where p.code = v.code);
