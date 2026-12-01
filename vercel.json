@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/plantsnew_with_admin_navbar.html" },
+    { "source": "/plantsnew.html", "destination": "/plantsnew_with_admin_navbar.html" }
+  ]
+}
