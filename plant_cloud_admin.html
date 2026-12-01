@@ -119,7 +119,7 @@
       <!-- SETTINGS -->
       <section id="page-settings" class="page hidden">
         <h1 class="text-2xl font-bold text-slate-800 mb-1">ตั้งค่าระบบ</h1><p class="text-slate-500 mb-6">ข้อมูลและการจัดเก็บของระบบ</p>
-        <div class="stat-card max-w-2xl"><h3 class="font-bold mb-2">ข้อมูลระบบ</h3><p class="text-sm text-slate-500 mb-4">ข้อมูลพรรณไม้ของไฟล์รุ่นนี้ยังจัดเก็บใน LocalStorage ของเบราว์เซอร์ ส่วนการเข้าสู่ระบบตรวจสอบบัญชีผ่าน Supabase Authentication</p><button onclick="resetData()" class="btn btn-danger"><i class="fa-solid fa-rotate-left mr-2"></i>คืนค่าข้อมูลตัวอย่าง</button></div>
+        <div class="stat-card max-w-2xl"><h3 class="font-bold mb-2">ข้อมูลระบบ</h3><p class="text-sm text-slate-500 mb-4">ข้อมูลพรรณไม้จัดเก็บในฐานข้อมูล Supabase (ตาราง plants) และรูปภาพเก็บใน Supabase Storage (bucket plant-images) ทุกคนที่เปิดหน้าเว็บจะเห็นข้อมูลชุดเดียวกัน</p><button onclick="loadPlants()" class="btn btn-light"><i class="fa-solid fa-rotate mr-2"></i>โหลดข้อมูลใหม่</button></div>
       </section>
     </main>
   </div>
@@ -176,7 +176,7 @@ async function enterAdmin(user) {
   $('adminApp').classList.remove('hidden');
   $('loginError').classList.add('hidden');
   $('adminEmail').textContent = user.email || 'ผู้ดูแลระบบ';
-  refreshAll();
+  await loadPlants();
 }
 
 function showLoginError(message) {
@@ -184,21 +184,43 @@ function showLoginError(message) {
   $('loginError').classList.remove('hidden');
 }
 
-const seedPlants=[
- {code:'P001',name:'มะม่วง',sciName:'Mangifera indica',location:'อาคารเรียน 1',images:[]},
- {code:'P002',name:'ลีลาวดี',sciName:'Plumeria rubra',location:'สวนหน้าอาคาร',images:[]},
- {code:'P003',name:'กุหลาบ',sciName:'Rosa chinensis',location:'สวนหย่อมหน้าอาคาร',images:[]},
- {code:'P004',name:'เฟื่องฟ้า',sciName:'Bougainvillea spectabilis',location:'ริมรั้ววิทยาลัย',images:[]},
- {code:'P005',name:'เข็ม',sciName:'Ixora coccinea',location:'สวนหน้าอาคาร',images:[]},
- {code:'P006',name:'ต้นมะขาม',sciName:'Tamarindus indica',location:'สวนหน้าอาคาร3',images:[]},
- {code:'P007',name:'รายการที่ 7',sciName:'Sample Science Name',location:'บริเวณโรงเรียน',images:[]},
- {code:'P008',name:'รายการที่ 8',sciName:'Sample Science Name',location:'บริเวณโรงเรียน',images:[]},
- {code:'P009',name:'รายการที่ 9',sciName:'Sample Science Name',location:'บริเวณโรงเรียน',images:[]}
-];
-let plants=JSON.parse(localStorage.getItem('plants_data_v2')||'null')||seedPlants;
+// ข้อมูลพรรณไม้เก็บในตาราง plants และรูปเก็บใน Storage bucket "plant-images" ของ Supabase
+const IMAGE_BUCKET = 'plant-images';
+let plants = [];
+// selectedImages: [{url}] = รูปที่อัปโหลดแล้ว, [{file, preview}] = รูปใหม่ที่รออัปโหลด
 let chartLocation=null,chartImages=null,selectedImages=[],existingImages=[];
 const $=id=>document.getElementById(id);
-function save(){localStorage.setItem('plants_data_v2',JSON.stringify(plants))}
+
+function fromRow(r){return {id:r.id,code:r.code,name:r.name,sciName:r.sci_name||'',location:r.location,images:r.images||[]}}
+
+async function loadPlants(){
+  const { data, error } = await supabaseClient.from('plants').select('*').order('code');
+  if (error) { console.error(error); alert('โหลดข้อมูลพรรณไม้ไม่สำเร็จ: ' + error.message + '\nตรวจสอบว่ารันไฟล์ supabase_setup.sql แล้ว'); plants = []; }
+  else plants = data.map(fromRow);
+  refreshAll();
+}
+
+function storagePathFromUrl(url){
+  const marker = `/object/public/${IMAGE_BUCKET}/`;
+  const i = url.indexOf(marker);
+  return i === -1 ? null : decodeURIComponent(url.slice(i + marker.length));
+}
+
+async function uploadImage(file, code){
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const safeCode = code.replace(/[^a-zA-Z0-9_-]/g, '_') || 'plant';
+  const path = `${safeCode}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await supabaseClient.storage.from(IMAGE_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+  return supabaseClient.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+async function removeImages(urls){
+  const paths = urls.map(storagePathFromUrl).filter(Boolean);
+  if (!paths.length) return;
+  const { error } = await supabaseClient.storage.from(IMAGE_BUCKET).remove(paths);
+  if (error) console.warn('ลบไฟล์รูปไม่สำเร็จ:', error);
+}
 function escapeHTML(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -259,19 +281,53 @@ function renderDashboard(){
  chartImages=new Chart($('imageChart'),{type:'doughnut',data:{labels:['มีรูปภาพ','ไม่มีรูปภาพ'],datasets:[{data:[withImg,plants.length-withImg],backgroundColor:['#10b981','#e2e8f0'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
 }
 function renderPlantTable(){const q=($('plantSearch')?.value||'').toLowerCase();const arr=plants.map((p,i)=>({...p,_i:i})).filter(p=>[p.code,p.name,p.sciName,p.location].join(' ').toLowerCase().includes(q));$('plantCount').textContent=`ทั้งหมด ${arr.length} รายการ`;$('plantTable').innerHTML=arr.map(p=>`<tr class="border-b hover:bg-slate-50"><td class="p-3"><div class="w-12 h-10 rounded-lg bg-emerald-50 overflow-hidden flex items-center justify-center text-emerald-600">${p.images?.[0]?`<img src="${p.images[0]}" class="w-full h-full object-cover">`:'<i class="fa-solid fa-leaf"></i>'}</div></td><td class="p-3 font-semibold text-emerald-700">${escapeHTML(p.code)}</td><td class="p-3 font-medium">${escapeHTML(p.name)}</td><td class="p-3 italic text-slate-400">${escapeHTML(p.sciName||'-')}</td><td class="p-3">${escapeHTML(p.location)}</td><td class="p-3"><div class="flex justify-center gap-2"><button class="btn btn-light" onclick="editPlant(${p._i})" title="แก้ไข"><i class="fa-solid fa-pen"></i></button><button class="btn btn-danger" onclick="deletePlant(${p._i})" title="ลบ"><i class="fa-solid fa-trash"></i></button></div></td></tr>`).join('')||'<tr><td colspan="6" class="p-8 text-center text-slate-400">ไม่พบข้อมูลพรรณไม้</td></tr>'}
-function openPlantModal(index=null){$('plantForm').reset();$('editId').value=index??'';existingImages=index!==null?[...(plants[index].images||[])]:[];selectedImages=[...existingImages];$('modalTitle').textContent=index===null?'เพิ่มพรรณไม้':'แก้ไขข้อมูลพรรณไม้';if(index!==null){let p=plants[index];$('plantCode').value=p.code;$('plantName').value=p.name;$('plantSciName').value=p.sciName||'';$('plantLocation').value=p.location}renderPreviews();$('plantModal').classList.remove('hidden');$('plantModal').classList.add('flex')}
+function openPlantModal(index=null){$('plantForm').reset();$('editId').value=index??'';existingImages=index!==null?[...(plants[index].images||[])]:[];selectedImages=existingImages.map(url=>({url}));$('modalTitle').textContent=index===null?'เพิ่มพรรณไม้':'แก้ไขข้อมูลพรรณไม้';if(index!==null){let p=plants[index];$('plantCode').value=p.code;$('plantName').value=p.name;$('plantSciName').value=p.sciName||'';$('plantLocation').value=p.location}renderPreviews();$('plantModal').classList.remove('hidden');$('plantModal').classList.add('flex')}
 function closePlantModal(){$('plantModal').classList.add('hidden');$('plantModal').classList.remove('flex')}
 function editPlant(i){openPlantModal(i)}
-function renderPreviews(){$('imagePreviews').innerHTML=selectedImages.map((src,i)=>`<div class="relative w-16 h-16 rounded-lg overflow-hidden border"><img src="${src}" class="w-full h-full object-cover"><button type="button" onclick="removeSelectedImage(${i})" class="absolute top-0 right-0 bg-rose-600 text-white w-5 h-5 text-xs">&times;</button></div>`).join('')}
-function removeSelectedImage(i){selectedImages.splice(i,1);renderPreviews()}
-$('plantImages').addEventListener('change',async e=>{const files=[...e.target.files];if(selectedImages.length+files.length>5){alert('อัปโหลดได้สูงสุด 5 รูป');e.target.value='';return}for(const f of files){if(!f.type.startsWith('image/'))continue;selectedImages.push(await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)}))}renderPreviews();e.target.value=''});
-$('plantForm').addEventListener('submit',e=>{e.preventDefault();const code=$('plantCode').value.trim();const edit=$('editId').value;const duplicate=plants.some((p,i)=>p.code.toLowerCase()===code.toLowerCase()&&String(i)!==edit);if(duplicate){alert('รหัสพรรณไม้นี้มีอยู่แล้ว');return}const item={code,name:$('plantName').value.trim(),sciName:$('plantSciName').value.trim(),location:$('plantLocation').value.trim(),images:[...selectedImages]};if(edit==='')plants.push(item);else plants[Number(edit)]=item;save();closePlantModal();refreshAll()});
-function deletePlant(i){if(confirm(`ต้องการลบ ${plants[i].name} ใช่หรือไม่?`)){plants.splice(i,1);save();refreshAll()}}
+function renderPreviews(){$('imagePreviews').innerHTML=selectedImages.map((img,i)=>`<div class="relative w-16 h-16 rounded-lg overflow-hidden border"><img src="${img.url||img.preview}" class="w-full h-full object-cover"><button type="button" onclick="removeSelectedImage(${i})" class="absolute top-0 right-0 bg-rose-600 text-white w-5 h-5 text-xs">&times;</button></div>`).join('')}
+function removeSelectedImage(i){const [img]=selectedImages.splice(i,1);if(img?.preview)URL.revokeObjectURL(img.preview);renderPreviews()}
+$('plantImages').addEventListener('change',e=>{const files=[...e.target.files].filter(f=>f.type.startsWith('image/'));if(selectedImages.length+files.length>5){alert('อัปโหลดได้สูงสุด 5 รูป');e.target.value='';return}for(const f of files){if(f.size>5*1024*1024){alert(`ไฟล์ ${f.name} ใหญ่เกิน 5MB`);continue}selectedImages.push({file:f,preview:URL.createObjectURL(f)})}renderPreviews();e.target.value=''});
+$('plantForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const code=$('plantCode').value.trim();const edit=$('editId').value;
+  const duplicate=plants.some((p,i)=>p.code.toLowerCase()===code.toLowerCase()&&String(i)!==edit);
+  if(duplicate){alert('รหัสพรรณไม้นี้มีอยู่แล้ว');return}
+  const btn=$('plantForm').querySelector('button:not([type="button"])');const btnHTML=btn.innerHTML;
+  btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin mr-2"></i>กำลังบันทึก...';
+  const uploaded=[];
+  try{
+    const images=[];
+    for(const img of selectedImages){
+      if(img.url){images.push(img.url);continue}
+      const url=await uploadImage(img.file,code);uploaded.push(url);images.push(url);
+    }
+    const row={code,name:$('plantName').value.trim(),sci_name:$('plantSciName').value.trim(),location:$('plantLocation').value.trim(),images};
+    const {error}=edit===''
+      ?await supabaseClient.from('plants').insert(row)
+      :await supabaseClient.from('plants').update(row).eq('id',plants[Number(edit)].id);
+    if(error)throw error;
+    // ลบไฟล์รูปเดิมที่ถูกเอาออกระหว่างแก้ไข
+    await removeImages(existingImages.filter(u=>!images.includes(u)));
+    closePlantModal();
+    await loadPlants();
+  }catch(err){
+    console.error(err);
+    await removeImages(uploaded);
+    alert('บันทึกไม่สำเร็จ: '+(err.message||err));
+  }finally{btn.disabled=false;btn.innerHTML=btnHTML}
+});
+async function deletePlant(i){
+  const p=plants[i];
+  if(!confirm(`ต้องการลบ ${p.name} ใช่หรือไม่?`))return;
+  const {error}=await supabaseClient.from('plants').delete().eq('id',p.id);
+  if(error){alert('ลบไม่สำเร็จ: '+error.message);return}
+  await removeImages(p.images||[]);
+  await loadPlants();
+}
 function renderLocations(){const loc=locations();$('locationList').innerHTML=loc.map(l=>`<div class="stat-card"><div class="flex items-center gap-3"><div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-location-dot"></i></div><div><div class="font-semibold">${escapeHTML(l)}</div><div class="text-sm text-slate-400">${plants.filter(p=>p.location===l).length} รายการ</div></div></div></div>`).join('')||'<p class="text-slate-400">ยังไม่มีสถานที่ปลูก</p>'}
 function renderGallery(){const all=plants.flatMap(p=>(p.images||[]).map((src,i)=>({src,name:p.name,code:p.code,i})));$('imageGallery').innerHTML=all.map(x=>`<div class="stat-card p-2"><img src="${x.src}" class="w-full h-36 object-cover rounded-xl"><div class="px-2 py-2"><div class="font-semibold text-sm">${escapeHTML(x.name)}</div><div class="text-xs text-slate-400">${escapeHTML(x.code)}</div></div></div>`).join('')||'<div class="col-span-full text-center text-slate-400 py-12">ยังไม่มีรูปภาพในระบบ</div>'}
 function renderReport(){$('reportSummary').innerHTML=`<p>พรรณไม้ทั้งหมด: <b>${plants.length}</b> รายการ</p><p class="mt-2">สถานที่ปลูกทั้งหมด: <b>${locations().length}</b> แห่ง</p><p class="mt-2">รูปภาพทั้งหมด: <b>${plants.reduce((n,p)=>n+(p.images?.length||0),0)}</b> รูป</p>`}
 function exportCSV(){const rows=[['รหัสพรรณไม้','ชื่อไทย','ชื่อวิทยาศาสตร์','สถานที่ปลูก'],...plants.map(p=>[p.code,p.name,p.sciName,p.location])];const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='plant-report.csv';a.click();URL.revokeObjectURL(a.href)}
-function resetData(){if(confirm('ต้องการคืนค่าข้อมูลตัวอย่าง 9 รายการใช่หรือไม่? ข้อมูลปัจจุบันจะถูกแทนที่')){plants=JSON.parse(JSON.stringify(seedPlants));save();refreshAll()}}
 </script>
 </body>
 </html>
